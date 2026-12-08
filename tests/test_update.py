@@ -119,6 +119,31 @@ def state(hass: HomeAssistant, entry: MockConfigEntry):
     return current
 
 
+async def release_notes(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> str:
+    """The entity's release notes, as the frontend asks for them.
+
+    Home Assistant 2026.12 answers with {"release_notes": ..., "messages": [...]};
+    earlier releases, which the min job runs, answer with the notes alone.
+    """
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {
+            "id": 1,
+            "type": "update/release_notes",
+            "entity_id": firmware_entity(hass, entry),
+        }
+    )
+    result = (await client.receive_json())["result"]
+    if isinstance(result, dict):
+        result = result["release_notes"]
+    assert isinstance(result, str)
+    return result
+
+
 async def install(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.services.async_call(
         UPDATE_DOMAIN,
@@ -204,16 +229,10 @@ async def test_a_new_release(
     assert UpdateEntityFeature.INSTALL in features
     assert UpdateEntityFeature.PROGRESS in features
 
-    client = await hass_ws_client(hass)
-    await client.send_json(
-        {
-            "id": 1,
-            "type": "update/release_notes",
-            "entity_id": firmware_entity(hass, init_integration),
-        }
+    assert (
+        await release_notes(hass, init_integration, hass_ws_client)
+        == "## What's new\n\n- Updates from Home Assistant."
     )
-    result = await client.receive_json()
-    assert result["result"] == "## What's new\n\n- Updates from Home Assistant."
 
 
 @pytest.mark.usefixtures("released")
@@ -228,15 +247,9 @@ async def test_a_panel_without_updates_points_to_ssh(
     features = UpdateEntityFeature(current.attributes[ATTR_SUPPORTED_FEATURES])
     assert UpdateEntityFeature.INSTALL not in features
     assert "over SSH" in current.attributes[ATTR_RELEASE_SUMMARY]
-    client = await hass_ws_client(hass)
-    await client.send_json(
-        {
-            "id": 1,
-            "type": "update/release_notes",
-            "entity_id": firmware_entity(hass, init_integration),
-        }
+    assert "INSTALL.md#updating" in await release_notes(
+        hass, init_integration, hass_ws_client
     )
-    assert "INSTALL.md#updating" in (await client.receive_json())["result"]
     with pytest.raises(HomeAssistantError):
         await install(hass, init_integration)
 
