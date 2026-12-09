@@ -1,10 +1,14 @@
 # Nesto Panel for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
+
 [![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg?logo=homeassistant&logoColor=white)](https://www.home-assistant.io/integrations/marketplace/)
 [![Release](https://img.shields.io/github/v/release/jorgediez/ha-nesto)](https://github.com/jorgediez/ha-nesto/releases)
 [![Validate](https://github.com/jorgediez/ha-nesto/actions/workflows/validate.yml/badge.svg)](https://github.com/jorgediez/ha-nesto/actions/workflows/validate.yml)
 [![Tests](https://github.com/jorgediez/ha-nesto/actions/workflows/tests.yml/badge.svg)](https://github.com/jorgediez/ha-nesto/actions/workflows/tests.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+<!-- ha-marketplace:exclude-end -->
 
 Turns a Nest Learning Thermostat (2nd generation), running the
 [Nesto firmware](https://github.com/jorgediez/nesto-firmware), into a room
@@ -49,6 +53,8 @@ firmware, 0.1.0 or newer: download a
 [release](https://github.com/jorgediez/nesto-firmware/releases) and follow its
 [install guide](https://github.com/jorgediez/nesto-firmware/blob/main/docs/INSTALL.md).
 
+<!-- ha-marketplace:exclude-start -->
+
 ### Marketplace (recommended)
 
 [![Open your Home Assistant instance and open a repository inside the Marketplace.][my-marketplace-badge]][my-marketplace-url]
@@ -62,6 +68,8 @@ firmware, 0.1.0 or newer: download a
 
 Copy `custom_components/nesto` into your Home Assistant's `custom_components`
 folder, and restart.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
