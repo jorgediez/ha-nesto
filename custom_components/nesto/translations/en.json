@@ -61,12 +61,31 @@
   "options": {
     "step": {
       "init": {
+        "title": "Nesto Panel options",
+        "menu_options": {
+          "items": "Items on the panel",
+          "pictures": "Pictures for standby"
+        }
+      },
+      "items": {
         "title": "What the panel shows",
         "data": {
           "mode": "Show"
         },
         "data_description": {
           "mode": "The room: what's in the area you put the panel in, kept up to date as entities are added to it. Or entities you pick yourself. Either way, the next step lets you order them."
+        }
+      },
+      "pictures": {
+        "title": "Pictures for standby",
+        "description": "With the Standby screen set to Carousel, the panel shows these pictures one after another, cut to fill its round screen. Needs Nesto firmware 0.4.0 or later.",
+        "data": {
+          "picture_folder": "Folder",
+          "picture_order": "Order"
+        },
+        "data_description": {
+          "picture_folder": "A folder in My media, or a folder another integration offers in the media browser, as its media-source:// ID. Only the pictures directly in it are shown, not those in folders inside it. Leave empty for none: standby then shows the clock.",
+          "picture_order": "Shuffled starts a new order each time round."
         }
       },
       "room": {
@@ -309,6 +328,10 @@
           }
         }
       }
+    },
+    "error": {
+      "folder_not_found": "Couldn't open this folder.",
+      "no_pictures": "There are no pictures directly in this folder."
     }
   },
   "selector": {
@@ -331,6 +354,12 @@
         "none": "None",
         "short": "Short",
         "alert": "Alert"
+      }
+    },
+    "picture_order": {
+      "options": {
+        "name": "By name",
+        "shuffle": "Shuffled"
       }
     }
   },
@@ -395,6 +424,9 @@
       },
       "local_temperature_offset": {
         "name": "Temperature offset"
+      },
+      "standby_carousel_interval_s": {
+        "name": "Picture interval"
       }
     },
     "select": {
@@ -402,6 +434,7 @@
         "name": "Standby screen",
         "state": {
           "clock": "Clock",
+          "carousel": "Pictures",
           "off": "Screen off"
         }
       },
@@ -481,6 +514,9 @@
       },
       "sound_notifications": {
         "name": "Notification sounds"
+      },
+      "standby_carousel_clock": {
+        "name": "Clock over pictures"
       }
     }
   },

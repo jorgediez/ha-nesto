@@ -1,7 +1,8 @@
 """Config and options flows for Nesto Panel.
 
 The config flow finds a panel, pairs with it, pairs again, or changes its
-address; the options flow chooses what the panel shows.
+address; the options flow chooses what the panel shows, and the pictures of
+its carousel.
 
 Pairing (PROTOCOL.md section 6) happens over one connection that stays open
 between steps: Home Assistant starts it, the panel shows a six-digit code, and
@@ -28,11 +29,13 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import AbortFlow, section
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
     BooleanSelector,
     EntitySelector,
     EntitySelectorConfig,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -55,12 +58,21 @@ from .const import (
     CONF_KEY,
     CONF_MODE,
     CONF_PANEL_ID,
+    CONF_PICTURE_FOLDER,
+    CONF_PICTURE_ORDER,
     CONF_REMOVED,
     DEFAULT_PORT,
     DOMAIN,
     MODE_MANUAL,
     MODE_ROOM,
     panel_title,
+)
+from .images import (
+    LOCAL_MEDIA,
+    ORDER_NAME,
+    ORDERS,
+    async_list_folders,
+    async_list_pictures,
 )
 from .room import (
     SECTIONS,
@@ -306,16 +318,91 @@ class NestoConfigFlow(ConfigFlow, domain=DOMAIN):
         return NestoOptionsFlow()
 
 
-class NestoOptionsFlow(OptionsFlowWithReload):
-    """Choose what the panel shows, section by section, in order.
+# The options each step of the options flow keeps; saving one step keeps the
+# other's.
+PICTURE_OPTIONS = (CONF_PICTURE_FOLDER, CONF_PICTURE_ORDER)
 
-    Both modes end in the same form: one ordered list per section. Room mode
-    fills it from the area the panel's device is in; manual mode starts empty.
-    Saving reloads the entry, which connects again and sends the new layout.
-    The entry has no update listener, which reauth and reconfigure rule out.
+
+class NestoOptionsFlow(OptionsFlowWithReload):
+    """Choose what the panel shows, or the pictures of its carousel.
+
+    Items: both modes end in the same form, one ordered list per section. Room
+    mode fills it from the area the panel's device is in; manual mode starts
+    empty. Saving reloads the entry, which connects again and sends the new
+    layout. The entry has no update listener, which reauth and reconfigure
+    rule out.
     """
 
     async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose what to change."""
+        return self.async_show_menu(step_id="init", menu_options=["items", "pictures"])
+
+    async def async_step_pictures(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Choose the carousel's folder, and the pictures' order."""
+        options = self.config_entry.options
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            folder = user_input.get(CONF_PICTURE_FOLDER, "").strip()
+            if folder:
+                try:
+                    pictures = await async_list_pictures(self.hass, folder)
+                except HomeAssistantError:
+                    errors[CONF_PICTURE_FOLDER] = "folder_not_found"
+                else:
+                    if not pictures:
+                        errors[CONF_PICTURE_FOLDER] = "no_pictures"
+            if not errors:
+                return self.async_create_entry(
+                    data={
+                        **{
+                            key: value
+                            for key, value in options.items()
+                            if key not in PICTURE_OPTIONS
+                        },
+                        CONF_PICTURE_FOLDER: folder,
+                        CONF_PICTURE_ORDER: user_input[CONF_PICTURE_ORDER],
+                    }
+                )
+        folders = await async_list_folders(self.hass)
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_PICTURE_FOLDER): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(
+                                value=folder,
+                                label=folder.removeprefix(f"{LOCAL_MEDIA}/"),
+                            )
+                            for folder in folders
+                        ],
+                        custom_value=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(CONF_PICTURE_ORDER): SelectSelector(
+                    SelectSelectorConfig(
+                        options=list(ORDERS),
+                        mode=SelectSelectorMode.LIST,
+                        translation_key=CONF_PICTURE_ORDER,
+                    )
+                ),
+            }
+        )
+        suggested = user_input or {
+            CONF_PICTURE_FOLDER: options.get(CONF_PICTURE_FOLDER, ""),
+            CONF_PICTURE_ORDER: options.get(CONF_PICTURE_ORDER, ORDER_NAME),
+        }
+        return self.async_show_form(
+            step_id="pictures",
+            data_schema=self.add_suggested_values_to_schema(schema, suggested),
+            errors=errors,
+        )
+
+    async def async_step_items(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Choose room or manual mode."""
@@ -335,10 +422,17 @@ class NestoOptionsFlow(OptionsFlowWithReload):
             }
         )
         return self.async_show_form(
-            step_id="init",
+            step_id="items",
             data_schema=self.add_suggested_values_to_schema(
                 schema, {CONF_MODE: self.config_entry.options.get(CONF_MODE, MODE_ROOM)}
             ),
+        )
+
+    def _save_items(self, data: dict[str, Any]) -> ConfigFlowResult:
+        """Save what the panel shows, keeping the carousel's options."""
+        options = self.config_entry.options
+        return self.async_create_entry(
+            data={key: options[key] for key in PICTURE_OPTIONS if key in options} | data
         )
 
     async def async_step_room(
@@ -349,8 +443,8 @@ class NestoOptionsFlow(OptionsFlowWithReload):
         area = panel_area(self.hass, entry.entry_id, entry.unique_id or "")
         if user_input is not None:
             lists = _lists_from(user_input)
-            return self.async_create_entry(
-                data={
+            return self._save_items(
+                {
                     CONF_MODE: MODE_ROOM,
                     **lists,
                     CONF_ALL_LIGHTS: _all_lights_from(user_input),
@@ -373,8 +467,8 @@ class NestoOptionsFlow(OptionsFlowWithReload):
     ) -> ConfigFlowResult:
         """Pick the entities to show, from anywhere, in order."""
         if user_input is not None:
-            return self.async_create_entry(
-                data={
+            return self._save_items(
+                {
                     CONF_MODE: MODE_MANUAL,
                     **_lists_from(user_input),
                     CONF_ALL_LIGHTS: _all_lights_from(user_input),

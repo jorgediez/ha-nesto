@@ -1,4 +1,7 @@
-"""The options flow: what the panel shows, section by section, in order."""
+"""The options flow: what the panel shows, section by section, in order.
+
+The carousel's pictures, the menu's other entry, are tested in test_pictures.
+"""
 
 from __future__ import annotations
 
@@ -52,10 +55,21 @@ def living(hass: HomeAssistant) -> ar.AreaEntry:
     return area
 
 
-async def choose(hass: HomeAssistant, entry: MockConfigEntry, mode: str) -> dict:
+async def open_items(hass: HomeAssistant, entry: MockConfigEntry) -> dict:
+    """Open the options and choose the items on the panel."""
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] is FlowResultType.FORM
+    assert result["type"] is FlowResultType.MENU
     assert result["step_id"] == "init"
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "items"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "items"
+    return result
+
+
+async def choose(hass: HomeAssistant, entry: MockConfigEntry, mode: str) -> dict:
+    result = await open_items(hass, entry)
     return await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_MODE: mode}
     )
@@ -214,7 +228,7 @@ async def test_the_mode_starts_from_the_current_options(
     hass: HomeAssistant, init_integration: MockConfigEntry, mode: str
 ) -> None:
     hass.config_entries.async_update_entry(init_integration, options={CONF_MODE: mode})
-    result = await hass.config_entries.options.async_init(init_integration.entry_id)
+    result = await open_items(hass, init_integration)
     suggested = {
         str(key): key.description["suggested_value"]
         for key in result["data_schema"].schema

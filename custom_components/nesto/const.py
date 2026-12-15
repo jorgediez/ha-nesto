@@ -19,6 +19,9 @@ CONF_ENTITIES: Final = "entities"  # a section's entities, in the options form
 CONF_ALL_LIGHTS: Final = "all_lights"  # add an "All lights" item
 CONF_AREA: Final = "area_id"  # room mode: the area the lists were saved for
 CONF_REMOVED: Final = "removed"  # room mode: the area's entities taken off
+# The carousel's pictures: a media source folder's ID, and their order.
+CONF_PICTURE_FOLDER: Final = "picture_folder"
+CONF_PICTURE_ORDER: Final = "picture_order"
 
 DEFAULT_PORT: Final = 6170
 DEFAULT_NAME: Final = "Nesto Panel"

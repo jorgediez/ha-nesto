@@ -41,6 +41,9 @@
       },
       "local_temperature_offset": {
         "default": "mdi:thermometer-plus"
+      },
+      "standby_carousel_interval_s": {
+        "default": "mdi:image-multiple"
       }
     },
     "select": {
@@ -110,6 +113,9 @@
         "state": {
           "off": "mdi:bell-off-outline"
         }
+      },
+      "standby_carousel_clock": {
+        "default": "mdi:clock-time-four-outline"
       }
     }
   },

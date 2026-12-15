@@ -30,12 +30,14 @@ class NestoSelectDescription(SelectEntityDescription):
     path: Path
 
 
+# The standby mode that shows pictures, offered only on a panel that can.
+CAROUSEL_MODE: Final = "carousel"
+
 SELECTS: tuple[NestoSelectDescription, ...] = (
-    # The carousel joins these once Home Assistant can send it images.
     NestoSelectDescription(
         key="standby_mode",
         path=("standby", "mode"),
-        options=["clock", "off"],
+        options=["clock", CAROUSEL_MODE, "off"],
     ),
     NestoSelectDescription(
         key="standby_clock_style",
@@ -71,6 +73,18 @@ class NestoSelect(NestoSettingEntity, SelectEntity):
         """Initialise the select."""
         self.entity_description = description
         super().__init__(coordinator, description.path)
+
+    @property
+    def options(self) -> list[str]:
+        """Return the choices; the carousel only where the panel shows it."""
+        options = self.entity_description.options or []
+        if (
+            CAROUSEL_MODE in options
+            and not self.coordinator.shows_pictures
+            and self.setting != CAROUSEL_MODE
+        ):
+            return [option for option in options if option != CAROUSEL_MODE]
+        return options
 
     @property
     def current_option(self) -> str:

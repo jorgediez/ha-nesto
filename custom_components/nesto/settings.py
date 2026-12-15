@@ -27,8 +27,9 @@ SAVE_DELAY: Final = 1
 type Path = tuple[str, ...]
 
 # The firmware's defaults (src/room/DisplayPower.hpp), which are the protocol's
-# example. The carousel and the language come later: the firmware has neither
-# yet, so they're left out and the panel keeps its own.
+# example. The language comes later: the firmware has none yet, so it's left
+# out and the panel keeps its own. Firmware 0.3.0 and older ignore the
+# carousel's settings, and show the clock for its mode.
 DEFAULTS: Final[dict[str, Any]] = {
     "display": {
         "brightness": 80,
@@ -41,6 +42,7 @@ DEFAULTS: Final[dict[str, Any]] = {
         "mode": "clock",
         "brightness": 20,
         "clock": {"style": "analog", "seconds": False, "date": True},
+        "carousel": {"interval_s": 15, "clock": True},
     },
     "locale": {"hour12": False},
     "sound": {"ring_click": True, "press_click": False, "notifications": True},
@@ -57,6 +59,7 @@ LOCAL_DEFAULTS: Final[dict[str, Any]] = {
 }
 ALL_DEFAULTS: Final[dict[str, Any]] = {**DEFAULTS, LOCAL: LOCAL_DEFAULTS}
 WAKE: Final[Path] = (LOCAL, "wake")
+CAROUSEL: Final[Path] = ("standby", "carousel")
 
 
 def _merge(defaults: dict[str, Any], stored: dict[str, Any]) -> dict[str, Any]:
