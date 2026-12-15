@@ -98,6 +98,7 @@ async def test_setup_writes_nothing_but_the_synchronisation(
             "mode": "clock",
             "brightness": 20,
             "clock": {"style": "analog", "seconds": False, "date": True},
+            "carousel": {"interval_s": 15, "clock": True},
         },
         "locale": {"hour12": False},
         "sound": {"ring_click": True, "press_click": False, "notifications": True},
@@ -377,7 +378,7 @@ async def test_the_hourly_time_survives_a_broken_send(
     ("request_", "code"),
     [
         ({"t": "intent", "id": 7, "key": "l1", "action": "toggle"}, "unknown_key"),
-        ({"t": "image_next", "id": 8}, "no_images"),
+        ({"t": "image_next", "id": 8}, "unknown_type"),
         ({"t": "frobnicate", "id": 9}, "unknown_type"),
     ],
 )
@@ -407,7 +408,7 @@ async def test_an_answer_that_cant_be_sent(
     hass: HomeAssistant, init_integration: MockConfigEntry, clients: ClientFactory
 ) -> None:
     clients.last.respond.side_effect = CannotConnect("closed")
-    clients.last.on_message({"t": "image_next", "id": 3})
+    clients.last.on_message({"t": "frobnicate", "id": 3})
     await hass.async_block_till_done()
     assert init_integration.state is ConfigEntryState.LOADED
 

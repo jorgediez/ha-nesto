@@ -35,6 +35,7 @@ SWITCHES: tuple[NestoSwitchDescription, ...] = (
     _switch("display", "wake_on_input_when_off"),
     _switch("standby", "clock", "seconds"),
     _switch("standby", "clock", "date"),
+    _switch("standby", "carousel", "clock"),
     _switch("locale", "hour12"),
     _switch("sound", "ring_click"),
     _switch("sound", "press_click"),

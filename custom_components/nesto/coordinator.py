@@ -8,6 +8,7 @@ on what the panel sends, and connects again when the connection drops.
 from __future__ import annotations
 
 import asyncio
+import base64
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 import logging
@@ -42,7 +43,15 @@ from .client import (
     NestoError,
     UnsupportedProtocol,
 )
-from .const import CONF_KEY, CONF_PANEL_ID, DOMAIN, RECONNECT_DELAYS
+from .const import (
+    CONF_KEY,
+    CONF_PANEL_ID,
+    CONF_PICTURE_FOLDER,
+    CONF_PICTURE_ORDER,
+    DOMAIN,
+    RECONNECT_DELAYS,
+)
+from .images import MAX_SIZE, ORDER_NAME, PictureError, PictureFolder
 from .notifications import EVENTS as NOTIFICATION_EVENTS
 from .room import (
     IntentError,
@@ -172,6 +181,15 @@ class NestoCoordinator(DataUpdateCoordinator[PanelData]):
         self.settings = Settings(hass, entry.entry_id)
         # The sensors the panel had when its entities were set up.
         self.sensor_caps: frozenset[str] | None = None
+        # The carousel's pictures, if a folder is chosen.
+        folder = entry.options.get(CONF_PICTURE_FOLDER)
+        self.pictures = (
+            PictureFolder(
+                hass, folder, entry.options.get(CONF_PICTURE_ORDER, ORDER_NAME)
+            )
+            if folder
+            else None
+        )
 
     @property
     def panel_id(self) -> str:
@@ -182,6 +200,16 @@ class NestoCoordinator(DataUpdateCoordinator[PanelData]):
     def connected(self) -> bool:
         """Return whether the session is open."""
         return self.client is not None and self.client.authenticated
+
+    @property
+    def shows_pictures(self) -> bool:
+        """Return whether the panel can show the carousel (section 15).
+
+        Firmware 0.3.0 and older take no images: their `caps.image_formats`
+        is empty.
+        """
+        formats = self.hello.caps.get("image_formats") if self.hello else None
+        return isinstance(formats, list) and "jpeg" in formats
 
     async def _async_update_data(self) -> PanelData:
         """Return what is known: the panel pushes, so there is nothing to fetch."""
@@ -633,6 +661,12 @@ class NestoCoordinator(DataUpdateCoordinator[PanelData]):
                 self._async_intent(self.client, message),
                 name=f"{DOMAIN} intent",
             )
+        elif kind == "image" and "id" in message and self.client is not None:
+            self.config_entry.async_create_background_task(
+                self.hass,
+                self._async_image(self.client, message),
+                name=f"{DOMAIN} image",
+            )
         elif "id" in message:
             self._answer(message)
         elif kind == "ready":
@@ -653,20 +687,62 @@ class NestoCoordinator(DataUpdateCoordinator[PanelData]):
             _LOGGER.debug("Panel %s sent %s", self.config_entry.title, kind)
 
     def _answer(self, request: dict[str, Any]) -> None:
-        """Answer the panel's requests that nothing here handles yet."""
+        """Answer the panel's requests that nothing here handles."""
         kind = request["t"]
-        if kind == "image_next":
-            error = ("no_images", "No carousel images are configured")
-        else:
-            error = ("unknown_type", f"Unknown request {kind}")
         client = self.client
         if client is None:
             return
         self.config_entry.async_create_background_task(
             self.hass,
-            self._async_respond(client, request["id"], *error),
+            self._async_respond(
+                client, request["id"], "unknown_type", f"Unknown request {kind}"
+            ),
             name=f"{DOMAIN} answer {kind}",
         )
+
+    async def _async_image(self, client: NestoClient, request: dict[str, Any]) -> None:
+        """Send the panel the picture it asks for (section 15)."""
+        width, height, after = (
+            request.get("width"),
+            request.get("height"),
+            request.get("after"),
+        )
+        try:
+            if request.get("source") != "carousel":
+                raise PictureError(
+                    "bad_request", f"Unknown image source {request.get('source')}"
+                )
+            if not all(
+                type(side) is int and 0 < side <= MAX_SIZE for side in (width, height)
+            ) or not (after is None or isinstance(after, str)):
+                raise PictureError("bad_request", "Bad width, height or after")
+            if self.pictures is None:
+                raise PictureError("no_images", "No picture folder is chosen")
+            image = await self.pictures.async_next(after, width, height)
+        except PictureError as err:
+            _LOGGER.debug("Panel %s: no picture: %s", self.config_entry.title, err)
+            await self._async_respond(client, request["id"], err.code, str(err))
+            return
+        try:
+            await client.respond(
+                request["id"],
+                image={
+                    "img_id": image.img_id,
+                    "format": "jpeg",
+                    "width": image.width,
+                    "height": image.height,
+                    "data": base64.b64encode(image.data).decode(),
+                },
+            )
+        except NestoError as err:
+            _LOGGER.debug("Couldn't send the panel a picture: %s", err)
+        else:
+            _LOGGER.debug(
+                "Panel %s: sent picture %s, %d bytes",
+                self.config_entry.title,
+                image.img_id,
+                len(image.data),
+            )
 
     async def _async_intent(self, client: NestoClient, request: dict[str, Any]) -> None:
         """Carry out an intent, and answer once the service call returns."""

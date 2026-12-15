@@ -65,6 +65,17 @@ NUMBERS: tuple[NestoNumberDescription, ...] = (
         device_class=NumberDeviceClass.DURATION,
         mode=NumberMode.BOX,
     ),
+    # The firmware takes up to a day; more than an hour isn't a carousel.
+    NestoNumberDescription(
+        key="standby_carousel_interval_s",
+        path=("standby", "carousel", "interval_s"),
+        native_min_value=5,
+        native_max_value=3600,
+        native_step=1,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        device_class=NumberDeviceClass.DURATION,
+        mode=NumberMode.BOX,
+    ),
     # Home Assistant's own: added to the raw temperature. No temperature
     # device class, which would convert an offset as if it were a reading.
     NestoNumberDescription(

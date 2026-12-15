@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER, MODELS
 from .coordinator import NestoCoordinator
-from .settings import Path
+from .settings import CAROUSEL, Path
 
 
 class NestoEntity(CoordinatorEntity[NestoCoordinator]):
@@ -70,8 +70,11 @@ class NestoSettingEntity(NestoEntity):
 
     @property
     def available(self) -> bool:
-        """Return True: the setting is Home Assistant's, panel or not."""
-        return True
+        """Return True: the setting is Home Assistant's, panel or not.
+
+        The carousel's settings are there only for a panel that shows it.
+        """
+        return self._path[:2] != CAROUSEL or self.coordinator.shows_pictures
 
     @property
     def setting(self) -> Any:

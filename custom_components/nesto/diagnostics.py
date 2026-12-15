@@ -6,7 +6,8 @@ last error, how many items of each kind it shows, the display's state, the
 panel's settings and status, and which sensors last reported. Left out: the
 pairing key, which works like a password; the panel's address and id (its
 Wi-Fi MAC address), which identify the device and the network; and which
-entities and areas the panel shows, which describe the home.
+entities and areas the panel shows, and the carousel's folder and pictures,
+which describe the home.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from .const import (
     MODE_ROOM,
 )
 from .coordinator import NestoConfigEntry
+from .images import LOCAL_MEDIA
 from .room import SECTIONS
 
 TO_REDACT = {CONF_HOST, CONF_KEY, CONF_PANEL_ID}
@@ -71,6 +73,7 @@ async def async_get_config_entry_diagnostics(
     status = coordinator.data.status
     settings = coordinator.settings.as_config()
     del settings["t"]
+    pictures = coordinator.pictures
     return {
         "entry": {
             "version": entry.version,
@@ -99,6 +102,16 @@ async def async_get_config_entry_diagnostics(
             else None
         ),
         "sensors": sorted(coordinator.data.sensors),
+        "pictures": (
+            {
+                "local": pictures.folder.startswith(f"{LOCAL_MEDIA}/"),
+                "order": pictures.order,
+                "count": len(pictures.pictures),
+                "last_error": pictures.last_error_type,
+            }
+            if pictures is not None
+            else None
+        ),
         "room": {
             "mode": options.get(CONF_MODE, MODE_ROOM),
             # How many entities each section lists, not which.

@@ -45,6 +45,8 @@ and locks only against the simulator.
 - Presses (single, double, long) and notification buttons as events.
 - Notifications, with priorities, beeps and up to three buttons.
 - The item the panel wakes on, and an action that shows an item.
+- Pictures from a media folder while the panel rests, with the time over
+  them.
 
 ## Installation
 
@@ -156,6 +158,29 @@ When something on the panel can't be done (the entity is unavailable, or its
 action fails in Home Assistant), the panel says so briefly and shows the
 entity's last known state again.
 
+## Pictures while the panel rests
+
+With firmware 0.4.0 or later, the panel can show pictures instead of the clock
+while it rests, one after another, with the time over them.
+
+1. Choose **Configure** on the panel's entry, then **Pictures for standby**.
+2. Pick a folder in *My media* (`/media` on most installs), or type a folder
+   another integration offers in the media browser, as its `media-source://`
+   ID. Choose whether the pictures go by name or shuffled.
+3. Set the panel's **Standby screen** to **Pictures**.
+
+The panel asks for one picture at a time, a few seconds before it's due.
+Home Assistant turns each one upright, cuts it to fill the round screen, and
+sends it as a small JPEG; the file in the folder isn't changed. It takes the
+pictures directly in the folder, not those in folders inside it, and reads the
+folder again each time round, so pictures added or taken out show up then. A
+picture Home Assistant can't read (a format Pillow doesn't know, such as HEIC,
+or a broken file) is passed over.
+
+**Picture interval** sets how long each picture shows, and **Clock over
+pictures** turns the time off. With no folder chosen, or none of its pictures
+readable, the panel shows the clock, and asks again a minute later.
+
 ## Entities
 
 - **Display** (light): on while the screen shows the controls or the standby
@@ -231,15 +256,17 @@ brackets), so a panel nobody has configured behaves as it always has.
 | Setting | What it does |
 |---|---|
 | Brightness | The screen's brightness while showing the controls, 1–100% (80%). |
-| Standby brightness | The brightness of the standby clock, 0–100% (20%). |
+| Standby brightness | The brightness of the standby clock or pictures, 0–100% (20%). |
 | Screen timeout | Seconds without a touch before the screen goes to standby, or off when *Standby screen* is *Screen off*; 0 means never (30). |
 | Auto brightness | Dims both brightnesses in a dark room, down to a quarter, using the panel's light sensor (on). |
 | Wake on motion | A hand near the glass wakes the panel from standby (on). |
 | Wake from off by touch | Turning the ring or pressing wakes the screen from off. When this is off, only Home Assistant can turn it back on (on). |
-| Standby screen | *Clock*, or *Screen off* instead of standby (Clock). |
+| Standby screen | *Clock*, *Pictures* (see *Pictures while the panel rests*; firmware 0.4.0 or later), or *Screen off* instead of standby (Clock). |
 | Clock style | *Analog* or *Digital* (Analog). |
 | Clock seconds | The clock shows seconds (off). |
 | Clock date | The clock shows the date (on). |
+| Picture interval | Seconds each picture shows, 5–3600 (15). Firmware 0.4.0 or later. |
+| Clock over pictures | The time shows over the pictures (on). Firmware 0.4.0 or later. |
 | 12-hour clock | A 12-hour clock instead of 24 (off). |
 | Ring click | A click on each step of the ring (on). |
 | Press click | A click on pressing the screen (off). |
@@ -399,7 +426,8 @@ Nest integration is for those.
 The panel and Home Assistant keep one connection open. Home Assistant sends
 the panel each change of the entities it shows as it happens; the panel
 sends its sensor readings every 30 seconds, sooner when motion or someone
-near changes, and presses and notification answers as they happen. The
+near changes, and presses and notification answers as they happen. While it
+shows pictures, it asks for the next one as each is due. The
 diagnostic sensors (battery, memory, Wi-Fi signal and the like) are asked
 for every five minutes. A dropped connection is retried, every minute at
 most, and the panel gets everything again when it's back. Home Assistant
@@ -409,6 +437,7 @@ checks GitHub for a new firmware release when it starts, then every 12 hours.
 
 - A light switch with a dial by the door: the room's lights, dimmed with the
   ring, and the heating's target temperature.
+- A photo frame by the sofa that is also the room's light switch.
 - A bedside panel: a clock while it rests, a scene to turn everything off, and
   a double press, which doesn't wake it, for an automation.
 - A doorbell or a leak alarm that you can answer from the wall, with buttons.
@@ -422,8 +451,9 @@ checks GitHub for a new firmware release when it starts, then every 12 hours.
   room*.
 - Notifications live in the panel's memory: a restart loses them, and Home
   Assistant doesn't send them again.
-- Not yet: a picture carousel while the panel rests, and languages other
-  than English on the panel.
+- Not yet: languages other than English on the panel.
+- Pictures come from Home Assistant one at a time: while it's away, the panel
+  keeps showing the last one.
 - The light level is the sensor's raw value, not lux.
 - Tested on one thermostat; running on a wall's heating wires, rather than a
   USB stand, is untested on the firmware's side.
@@ -450,7 +480,9 @@ panel's address and the pairing key in its config entry, and the panel's
 settings in its storage, deleted when you remove the panel. The key works
 like a password for the panel: anyone holding it can act as this Home
 Assistant towards the panel, so it's left out of the diagnostics, along with
-the address and the panel id.
+the address and the panel id. The carousel's pictures go only to the panel,
+over the same connection; the diagnostics leave out the folder and the
+pictures' names.
 
 ## Writing to the panel
 
